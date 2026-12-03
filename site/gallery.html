@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Top songs</title>
+<style>
+  :root {
+    color-scheme: dark;
+    --bg: #0e1116;
+    --card: #161b23;
+    --line: #2a3440;
+    --text: #e6edf3;
+    --muted: #8b98a9;
+    --accent: #4ade80;
+    --danger: #f87171;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    padding: 3rem 1rem;
+    background: radial-gradient(circle at 50% 0%, #1b2430 0%, var(--bg) 60%);
+    color: var(--text);
+    font: 16px/1.6 ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  main { width: min(1080px, 100%); margin: 0 auto; }
+
+  header { display: flex; align-items: center; gap: 1rem; margin-bottom: 1rem; }
+  h1 { margin: 0; flex: 1; font-size: 1.4rem; letter-spacing: -.02em; }
+  header a { color: var(--muted); text-decoration: none; font-size: .85rem; }
+  header a:hover { color: var(--accent); }
+  button {
+    font: inherit;
+    font-size: .85rem;
+    font-weight: 600;
+    color: var(--text);
+    background: transparent;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: .4rem .8rem;
+    cursor: pointer;
+  }
+  button:hover { border-color: var(--accent); color: var(--accent); }
+
+  #status {
+    margin: 0 0 1.25rem;
+    min-height: 1.2em;
+    font: .8rem ui-monospace, monospace;
+    color: var(--muted);
+  }
+  #status.bad { color: var(--danger); }
+
+  #grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+    gap: 1rem;
+  }
+
+  .card {
+    display: flex;
+    flex-direction: column;
+    background: var(--card);
+    border: 1px solid #222b36;
+    border-radius: 12px;
+    overflow: hidden;
+    color: inherit;
+    text-decoration: none;
+    transition: transform .15s ease, border-color .15s ease;
+  }
+  .card:hover { transform: translateY(-3px); border-color: var(--accent); }
+  .card:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+  .art { position: relative; aspect-ratio: 1; background: #0b0f14; }
+  .art img {
+    width: 100%;
+    height: 100%;
+    display: block;
+    object-fit: cover;
+    transition: transform .25s ease;
+  }
+  .card:hover .art img { transform: scale(1.04); }
+  .art.missing { display: grid; place-items: center; color: var(--muted); font-size: .75rem; }
+
+  .rank {
+    position: absolute;
+    top: .5rem;
+    left: .5rem;
+    padding: .05rem .4rem;
+    border-radius: 6px;
+    background: rgb(0 0 0 / .65);
+    border: 1px solid rgb(255 255 255 / .12);
+    font: 600 .7rem ui-monospace, monospace;
+  }
+
+  .body { padding: .7rem .8rem .85rem; display: grid; gap: .15rem; }
+  .track {
+    margin: 0;
+    font-size: .92rem;
+    font-weight: 600;
+    line-height: 1.3;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .artist {
+    margin: 0;
+    font-size: .8rem;
+    color: var(--muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .meta {
+    margin: .35rem 0 0;
+    display: flex;
+    gap: .5rem;
+    align-items: baseline;
+    font-size: .72rem;
+    color: var(--muted);
+  }
+  .price { color: var(--accent); font-weight: 600; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <a href="index.html">&larr; Form</a>
+    <a href="table.html">Table</a>
+    <h1>Top songs</h1>
+    <button id="reload" type="button">Reload</button>
+  </header>
+
+  <p id="status" role="status">Loading&hellip;</p>
+
+  <div id="grid"></div>
+</main>
+<script src="gallery.js"></script>
+</body>
+</html>

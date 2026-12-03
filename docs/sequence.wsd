@@ -1,0 +1,33 @@
+title Top songs - data request sequence
+
+actor User
+participant Browser
+participant Express
+participant Upstream
+
+User -> Browser: open /gallery.html
+Browser -> Browser: load()
+note right of Browser: setStatus("Loading...")
+
+Browser -> Express: GET /api/data
+note right of Express: node server.js in container\nhost 8080 -> container 3000
+
+alt DATA_URL is set
+    Express -> Upstream: GET feed (10s timeout)
+    alt upstream returns 200 + JSON
+        Upstream --> Express: JSON body
+        Express -> Express: shape() flattens 10 entries
+        Express --> Browser: 200 [ {track, artist, artwork, link}, ... ]
+    else upstream error or timeout
+        Upstream --> Express: error
+        Express --> Browser: 502 { error }
+        Browser -> Browser: clear grid, red status
+        Browser --> User: error message
+    end
+else local file
+    Express -> Express: read site/data.json
+    Express --> Browser: 200 rows
+end
+
+Browser -> Browser: toRows() -> pick() -> card()
+Browser --> User: grid with 10 covers

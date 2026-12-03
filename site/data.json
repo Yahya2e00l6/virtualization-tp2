@@ -1,0 +1,8 @@
+[
+  { "id": 1, "name": "Ada Lovelace",   "role": "Mathematician", "city": "London",   "active": true },
+  { "id": 2, "name": "Alan Turing",    "role": "Computer scientist", "city": "Manchester", "active": false },
+  { "id": 3, "name": "Grace Hopper",   "role": "Rear admiral",  "city": "New York", "active": true },
+  { "id": 4, "name": "Katherine Johnson", "role": "Mathematician", "city": "Hampton", "active": true },
+  { "id": 5, "name": "Linus Torvalds", "role": "Kernel maintainer", "city": "Portland", "active": true },
+  { "id": 6, "name": "Margaret Hamilton", "role": "Software engineer", "city": "Paoli", "active": false }
+]
