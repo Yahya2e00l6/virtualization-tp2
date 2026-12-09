@@ -6,7 +6,7 @@ the server and render it as a table and as a card grid.
 ## Data flow
 
 ```
-browser → /api/data → server.js → (DATA_URL or site/data.json) → JSON
+browser → /api/music or /api/data → server.js → providers.json feeds → JSON
 ```
 
 - `site/` — HTML/CSS/JS served by `express.static`
@@ -23,23 +23,16 @@ npm install
 npm start        # http://localhost:3000
 ```
 
-With the iTunes feed:
-
-```bash
-DATA_SHAPE=itunes \
-DATA_URL='http://ax.itunes.apple.com/WebObjects/MZStoreServices.woa/ws/RSS/topsongs/limit=10/json' \
-npm start
-```
-
-Without `DATA_URL`, the server reads `site/data.json`.
+The gallery reads the feeds in `providers.json` (four seeded Apple feeds). Add
+more from `/providers.html`, or import a repository there.
 
 ## Run in Docker
 
 ```bash
 docker build -t mysite .
 docker run -d --name mysite -p 8080:3000 \
-  -e DATA_SHAPE=itunes \
-  -e DATA_URL='http://ax.itunes.apple.com/WebObjects/MZStoreServices.woa/ws/RSS/topsongs/limit=10/json' \
+  -v "$PWD/providers.json:/app/providers.json" \
+  -v "$PWD/repos.json:/app/repos.json" \
   mysite
 ```
 
@@ -52,7 +45,7 @@ Open <http://localhost:8080/gallery.html>.
 | GET | `/api/music` | `{ items, providers, errors }` — every provider merged, each item tagged with `provider`, `providerName`, `rank` |
 | GET | `/api/data` | JSON array of rows (flat objects) |
 | GET | `/api/data?provider=<id>` | rows from that provider |
-| GET | `/api/data` (error) | `{ "error": "..." }` with status 500 |
+| GET | `/api/data` (error) | `{ "error": "..." }` with a status code |
 
 The gallery calls `/api/music`: it opens on all providers, with filter chips for
 **All**, **Top 10** (rank 1..n interleaved across providers) and each provider.
