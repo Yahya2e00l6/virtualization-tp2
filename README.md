@@ -12,6 +12,7 @@ browser → /api/music or /api/data → server.ts → providers.json feeds → J
 - `site/` — HTML/CSS/JS served by `express.static`
 - `site/table.html` — JSON rendered as a table
 - `site/gallery.html` — JSON rendered as a grid of covers
+- `site/providers.html` — read-only list of the configured providers
 - `site/index.html` — small contact form (client-side only)
 - `server.ts` — Express app, the API, and the shape interfaces (TypeScript)
 - `docs/sequence.wsd` — sequence diagram (WebSequenceDiagrams format)
@@ -35,7 +36,6 @@ more from `/providers.html`, or import a repository there.
 docker build -t mysite .
 docker run -d --name mysite -p 8080:3000 \
   -v "$PWD/providers.json:/app/providers.json" \
-  -v "$PWD/repos.json:/app/repos.json" \
   mysite
 ```
 
@@ -56,24 +56,24 @@ A provider that fails is skipped and reported in `errors`.
 
 ## Providers
 
-Providers are JSON sources stored server-side in `providers.json` (seeded with
-four Apple feeds). Use `/providers.html` to add, choose and remove them.
+Providers are configured in `providers.json` on the server (nine feeds: Apple RSS,
+Deezer, Radio Browser, Audius). `/providers.html` is a **read-only** list — edit
+the file and restart to change providers.
 
-| Method | Path | Body | Result |
-|---|---|---|---|
-| GET | `/api/providers` | – | list of providers |
-| POST | `/api/providers` | `{ "name", "url", "shape" }` | `201` created, `400` invalid, `409` duplicate |
-| DELETE | `/api/providers/:id` | – | `204` |
+| Method | Path | Response |
+|---|---|---|
+| GET | `/api/providers` | list of providers |
 
 `shape` is `itunes` for Apple RSS feeds (`im:*` fields), `none` for plain JSON, or
-`custom` with a `map` of dotted paths. Each shape is an implementation of the same
-interface — `validate(provider)` and `parse(payload, provider)` — registered in
-`SHAPES`; a provider only stores the shape name.
+`custom` with a `map` of dotted paths. Every shape implements the same `Shape`
+interface — `parse(payload, provider)` — registered in `SHAPES`; a provider only
+stores the shape name.
 
 Example:
 
 ```json
-{ "name": "Deezer", "url": "https://api.deezer.com/chart/0/tracks",
+{ "id": "deezer-top", "name": "Deezer — Top tracks",
+  "url": "https://api.deezer.com/chart/0/tracks",
   "shape": "custom",
   "map": { "track": "title", "artist": "artist.name", "artwork": "album.cover_big" } }
 ```
@@ -85,32 +85,14 @@ template when the source returns relative URLs:
 "link": "https://audius.co{permalink}"
 ```
 
-Only public `http(s)` URLs are accepted; `localhost` and private ranges are rejected.
+Fetching only allows public `http(s)` URLs; `localhost` and private ranges are rejected.
 
-## Repositories
-
-A repository is a JSON manifest listing providers. It is imported as **data** —
-nothing from it is executed.
-
-```json
-{ "name": "My repo",
-  "providers": [ { "name": "…", "url": "…", "shape": "itunes" } ] }
-```
-
-Example: <https://raw.githubusercontent.com/Yahya2e00l6/virtualization-tp1/main/examples/repo.json>
-
-| Method | Path | Body | Result |
-|---|---|---|---|
-| GET | `/api/repos` | – | list with `providerCount` |
-| POST | `/api/repos` | `{ "url" }` | `201` imported, `400` bad manifest, `409` duplicate |
-| POST | `/api/repos/:id/refresh` | – | re-imports and replaces that repo's providers |
-| DELETE | `/api/repos/:id` | – | removes the repo and the providers it imported |
-
-In Docker, the JSON files live inside the image. Mount them to keep changes:
+In Docker, `providers.json` lives inside the image. Mount it to edit providers
+without rebuilding:
 
 ```bash
--v "$PWD/providers.json:/app/providers.json" \
--v "$PWD/repos.json:/app/repos.json"
+-v "$PWD/providers.json:/app/providers.json"
 ```
+
 
 
