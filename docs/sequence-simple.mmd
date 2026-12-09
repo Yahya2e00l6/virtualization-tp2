@@ -1,0 +1,32 @@
+sequenceDiagram
+    autonumber
+    actor User
+    participant B as Browser
+    participant A as MusicApi
+    participant P as Provider
+    participant U as Upstream
+    participant S as Shape
+
+    User->>B: open /gallery.html
+    B->>B: load()
+    B->>A: GET /api/music
+    Note right of A: providers[] from simple.ts
+
+    loop for each provider
+        A->>P: read url + shape
+        A->>U: GET provider.url (10s timeout)
+        alt upstream answers 200
+            U-->>A: JSON payload
+            A->>S: provider.shape.parse(payload)
+            Note right of S: ItunesShape or DeezerShape
+            S-->>A: Row[]
+            A->>A: tag provider, providerName, rank
+        else upstream fails
+            U-->>A: error
+            A->>A: push to errors[], skip provider
+        end
+    end
+
+    A-->>B: 200 { items, providers, errors }
+    B->>B: render cards
+    B-->>User: grid with covers
