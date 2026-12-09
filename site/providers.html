@@ -38,16 +38,19 @@
   header a { color: var(--muted); text-decoration: none; font-size: .85rem; }
   header a:hover { color: var(--accent); }
 
-  #status {
-    margin: 0 0 1.25rem;
+  #status, #repo-status {
+    margin: 0 0 1rem;
     min-height: 1.2em;
     font: .8rem ui-monospace, monospace;
     color: var(--muted);
   }
-  #status.ok { color: var(--accent); }
-  #status.bad { color: var(--danger); }
+  #status.ok, #repo-status.ok { color: var(--accent); }
+  #status.bad, #repo-status.bad { color: var(--danger); }
 
-  .providers { list-style: none; margin: 0 0 2rem; padding: 0; display: grid; gap: .6rem; }
+  .block + .block { margin-top: 2rem; }
+  .block h2 { margin: 0 0 .8rem; font-size: 1rem; }
+
+  .providers { list-style: none; margin: 0 0 1.25rem; padding: 0; display: grid; gap: .6rem; }
   .provider {
     display: flex;
     align-items: center;
@@ -58,7 +61,7 @@
     background: #12171f;
   }
   .provider .meta { min-width: 0; flex: 1; }
-  .provider h2 {
+  .provider h3 {
     margin: 0;
     font-size: .95rem;
     font-weight: 600;
@@ -99,12 +102,10 @@
   .button:hover, button:hover { border-color: var(--accent); color: var(--accent); }
   button.danger:hover { border-color: var(--danger); color: var(--danger); }
 
-  .add {
-    border-top: 1px solid var(--line);
-    padding-top: 1.5rem;
-  }
-  .add h2 { margin: 0 0 1rem; font-size: 1rem; }
+  .add { border-top: 1px solid var(--line); padding-top: 1.25rem; }
+  .add h3 { margin: 0 0 .9rem; font-size: .9rem; color: var(--muted); font-weight: 600; }
   .add .fields { display: grid; grid-template-columns: 1fr 1.4fr auto; gap: .8rem; align-items: end; }
+  .add .fields.single { grid-template-columns: 1fr; }
   label { display: grid; gap: .3rem; font-size: .8rem; color: var(--muted); }
   input, select {
     font: inherit;
@@ -121,8 +122,9 @@
     border-color: var(--accent);
     box-shadow: 0 0 0 3px rgb(74 222 128 / .15);
   }
-  .add button { justify-self: start; margin-top: .9rem; padding: .55rem 1rem; }
+  .add button[type="submit"] { justify-self: start; margin-top: .9rem; padding: .55rem 1rem; }
   .hint { margin: .9rem 0 0; font-size: .75rem; color: var(--muted); }
+  .hint code { font-size: .72rem; }
 
   @media (max-width: 640px) {
     .add .fields { grid-template-columns: 1fr; }
@@ -140,27 +142,51 @@
 
   <p id="status" role="status">Loading&hellip;</p>
 
-  <ul id="list" class="providers"></ul>
+  <section class="block">
+    <h2>Repositories</h2>
+    <p id="repo-status" role="status">Loading&hellip;</p>
+    <ul id="repo-list" class="providers"></ul>
 
-  <form id="form" class="add">
-    <h2>Add a provider</h2>
-    <div class="fields">
-      <label>Name
-        <input name="name" required maxlength="60" placeholder="My top songs">
-      </label>
-      <label>JSON URL
-        <input name="url" type="url" required placeholder="https://example.com/feed.json">
-      </label>
-      <label>Format
-        <select name="shape">
-          <option value="itunes">Apple RSS (im:* fields)</option>
-          <option value="none">Plain JSON</option>
-        </select>
-      </label>
-    </div>
-    <button type="submit">Add provider</button>
-    <p class="hint">Saved on the server in <code>providers.json</code>. Only public http(s) URLs are accepted.</p>
-  </form>
+    <form id="repo-form" class="add">
+      <h3>Add a repository</h3>
+      <div class="fields single">
+        <label>Repository URL
+          <input name="url" type="url" required
+                 placeholder="https://raw.githubusercontent.com/Yahya2e00l6/virtualization-tp1/main/examples/repo.json">
+        </label>
+      </div>
+      <button type="submit">Add repository</button>
+      <p class="hint">
+        A repository is a JSON manifest — <code>{ "name": "…", "providers": [ { "name", "url", "shape", "map" } ] }</code>.
+        Nothing is executed; providers are imported as data.
+      </p>
+    </form>
+  </section>
+
+  <section class="block">
+    <h2>Providers</h2>
+    <ul id="list" class="providers"></ul>
+
+    <form id="form" class="add">
+      <h3>Add a provider</h3>
+      <div class="fields">
+        <label>Name
+          <input name="name" required maxlength="60" placeholder="My top songs">
+        </label>
+        <label>JSON URL
+          <input name="url" type="url" required placeholder="https://example.com/feed.json">
+        </label>
+        <label>Format
+          <select name="shape">
+            <option value="itunes">Apple RSS (im:* fields)</option>
+            <option value="none">Plain JSON</option>
+          </select>
+        </label>
+      </div>
+      <button type="submit">Add provider</button>
+      <p class="hint">Saved on the server in <code>providers.json</code>. Only public http(s) URLs are accepted.</p>
+    </form>
+  </section>
 </main>
 <script src="providers.js"></script>
 </body>

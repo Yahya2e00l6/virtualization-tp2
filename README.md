@@ -69,12 +69,41 @@ four Apple feeds). Use `/providers.html` to add, choose and remove them.
 | POST | `/api/providers` | `{ "name", "url", "shape" }` | `201` created, `400` invalid, `409` duplicate |
 | DELETE | `/api/providers/:id` | – | `204` |
 
-`shape` is `itunes` for Apple RSS feeds (`im:*` fields) or `none` for plain JSON.
+`shape` is `itunes` for Apple RSS feeds (`im:*` fields), `none` for plain JSON, or
+`custom` with a `map` of dotted paths:
+
+```json
+{ "name": "Deezer", "url": "https://api.deezer.com/chart/0/tracks",
+  "shape": "custom",
+  "map": { "track": "title", "artist": "artist.name", "artwork": "album.cover_big" } }
+```
+
 Only public `http(s)` URLs are accepted; `localhost` and private ranges are rejected.
 
-In Docker, `providers.json` lives inside the image. To keep additions across restarts, mount it:
+## Repositories
+
+A repository is a JSON manifest listing providers. It is imported as **data** —
+nothing from it is executed.
+
+```json
+{ "name": "My repo",
+  "providers": [ { "name": "…", "url": "…", "shape": "itunes" } ] }
+```
+
+Example: <https://raw.githubusercontent.com/Yahya2e00l6/virtualization-tp1/main/examples/repo.json>
+
+| Method | Path | Body | Result |
+|---|---|---|---|
+| GET | `/api/repos` | – | list with `providerCount` |
+| POST | `/api/repos` | `{ "url" }` | `201` imported, `400` bad manifest, `409` duplicate |
+| POST | `/api/repos/:id/refresh` | – | re-imports and replaces that repo's providers |
+| DELETE | `/api/repos/:id` | – | removes the repo and the providers it imported |
+
+In Docker, the JSON files live inside the image. Mount them to keep changes:
 
 ```bash
--v "$PWD/providers.json:/app/providers.json"
+-v "$PWD/providers.json:/app/providers.json" \
+-v "$PWD/repos.json:/app/repos.json"
 ```
+
 
