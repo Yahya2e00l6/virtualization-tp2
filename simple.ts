@@ -1,71 +1,89 @@
 import express from 'express';
 
-/* ---------- 1. the interface ---------- */
-
 type Row = Record<string, unknown>;
 
-/* Every provider knows how to turn its raw JSON into rows. That's the contract. */
-interface Shape {
-  parse(payload: unknown): Row[];
+/* ---------- 1. the interface ---------- */
+
+/* Every music provider can return its top music. That's the whole contract. */
+interface MusicProvider {
+  id: string;
+  name: string;
+  topMusic(): Promise<Row[]>;
 }
 
-/* ---------- 2. one implementation per format ---------- */
+/* ---------- 2. one implementation per source ---------- */
 
-const itunes: Shape = {
-  parse: (payload) => {
-    const feed = payload as any;
-    return feed.feed.entry.map((e: any) => ({
+async function getJson(url: string): Promise<any> {
+  const res = await fetch(url, { signal: AbortSignal.timeout(10_000) });
+  if (!res.ok) throw new Error(`upstream answered ${res.status}`);
+  return res.json();
+}
+
+class ItunesProvider implements MusicProvider {
+  id: string;
+  name: string;
+  private url: string;
+
+  constructor(id: string, name: string, url: string) {
+    this.id = id;
+    this.name = name;
+    this.url = url;
+  }
+
+  async topMusic(): Promise<Row[]> {
+    const data = await getJson(this.url);
+    return data.feed.entry.map((e: any) => ({
       track: e['im:name'].label,
       artist: e['im:artist'].label,
       artwork: e['im:image'].at(-1).label,
       link: e.link[0].attributes.href,
     }));
-  },
-};
+  }
+}
 
-const deezer: Shape = {
-  parse: (payload) => {
-    const data = payload as any;
+class DeezerProvider implements MusicProvider {
+  id: string;
+  name: string;
+  private url: string;
+
+  constructor(id: string, name: string, url: string) {
+    this.id = id;
+    this.name = name;
+    this.url = url;
+  }
+
+  async topMusic(): Promise<Row[]> {
+    const data = await getJson(this.url);
     return data.data.map((t: any) => ({
       track: t.title,
       artist: t.artist.name,
       artwork: t.album.cover_big,
       link: t.link,
     }));
-  },
-};
-
-/* ---------- 3. providers = data + the implementation they use ---------- */
-
-interface Provider {
-  id: string;
-  name: string;
-  url: string;
-  shape: Shape;
+  }
 }
 
-const providers: Provider[] = [
-  {
-    id: 'itunes-us',
-    name: 'iTunes US — Top songs',
-    url: 'http://ax.itunes.apple.com/WebObjects/MZStoreServices.woa/ws/RSS/topsongs/limit=10/json',
-    shape: itunes,
-  },
-  {
-    id: 'itunes-fr',
-    name: 'iTunes France — Top songs',
-    url: 'http://ax.itunes.apple.com/WebObjects/MZStoreServices.woa/ws/RSS/topsongs/limit=10/json?cc=fr',
-    shape: itunes,
-  },
-  {
-    id: 'deezer',
-    name: 'Deezer — Top tracks',
-    url: 'https://api.deezer.com/artist/27/top?limit=10',
-    shape: deezer,
-  },
+/* ---------- 3. the providers we use ---------- */
+
+const providers: MusicProvider[] = [
+  new ItunesProvider(
+    'itunes-us',
+    'iTunes US — Top songs',
+    'http://ax.itunes.apple.com/WebObjects/MZStoreServices.woa/ws/RSS/topsongs/limit=10/json'
+  ),
+  new ItunesProvider(
+    'itunes-fr',
+    'iTunes France — Top songs',
+    'http://ax.itunes.apple.com/WebObjects/MZStoreServices.woa/ws/RSS/topsongs/limit=10/json?cc=fr'
+  ),
+  new DeezerProvider(
+    'deezer',
+    'Deezer — Top tracks',
+    'https://api.deezer.com/artist/27/top?limit=10'
+  ),
 ];
 
-/* ---------- 4. the server: loop, fetch, call parse() ---------- */
+/* ---------- 4. the server: loop, call topMusic() ---------- */
 
 const app = express();
 app.use(express.static('site'));
@@ -73,10 +91,7 @@ app.use(express.static('site'));
 app.get('/api/music', async (_req, res) => {
   const results = await Promise.allSettled(
     providers.map(async (provider) => {
-      const response = await fetch(provider.url, { signal: AbortSignal.timeout(10_000) });
-      if (!response.ok) throw new Error(`upstream answered ${response.status}`);
-
-      const rows = provider.shape.parse(await response.json());
+      const rows = await provider.topMusic();
       return rows.map((row, index) => ({
         ...row,
         provider: provider.id,

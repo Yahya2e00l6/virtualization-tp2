@@ -1,31 +1,27 @@
 classDiagram
     direction LR
 
-    class Shape {
+    class MusicProvider {
         <<interface>>
-        +parse(payload) Row[]
-    }
-
-    class ItunesShape {
-        +parse(payload) Row[]
-    }
-
-    class DeezerShape {
-        +parse(payload) Row[]
-    }
-
-    class Provider {
         +string id
         +string name
-        +string url
-        +Shape shape
+        +topMusic() Row[]
+    }
+
+    class ItunesProvider {
+        -string url
+        +topMusic() Row[]
+    }
+
+    class DeezerProvider {
+        -string url
+        +topMusic() Row[]
     }
 
     class MusicApi {
         +getMusic() MusicResponse
     }
 
-    Shape <|.. ItunesShape
-    Shape <|.. DeezerShape
-    Provider --> Shape : calls parse()
-    MusicApi --> Provider : loops over providers[]
+    MusicProvider <|.. ItunesProvider
+    MusicProvider <|.. DeezerProvider
+    MusicApi --> MusicProvider : loops over providers[]
