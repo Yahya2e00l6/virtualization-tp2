@@ -10,7 +10,7 @@ Browser -> Browser: load()
 note right of Browser: setStatus("Loading...")
 
 Browser -> Express: GET /api/data?provider=id
-note right of Express: node server.js in container\nhost 8080 -> container 3000
+note right of Express: node server.ts in container\nhost 8080 -> container 3000
 
 Express -> Express: find provider in providers.json
 

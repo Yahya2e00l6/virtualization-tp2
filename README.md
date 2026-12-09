@@ -6,14 +6,14 @@ the server and render it as a table and as a card grid.
 ## Data flow
 
 ```
-browser → /api/music or /api/data → server.js → providers.json feeds → JSON
+browser → /api/music or /api/data → server.ts → providers.json feeds → JSON
 ```
 
 - `site/` — HTML/CSS/JS served by `express.static`
 - `site/table.html` — JSON rendered as a table
 - `site/gallery.html` — JSON rendered as a grid of covers
 - `site/index.html` — small contact form (client-side only)
-- `server.js` — Express app and the `/api/data` endpoint
+- `server.ts` — Express app, the API, and the shape interfaces (TypeScript)
 - `docs/sequence.wsd` — sequence diagram (WebSequenceDiagrams format)
 
 ## Run locally
@@ -22,6 +22,9 @@ browser → /api/music or /api/data → server.js → providers.json feeds → J
 npm install
 npm start        # http://localhost:3000
 ```
+
+Node runs `server.ts` directly (native type stripping), so there is no build
+step. `npm run typecheck` checks the contracts with `tsc --noEmit`.
 
 The gallery reads the feeds in `providers.json` (four seeded Apple feeds). Add
 more from `/providers.html`, or import a repository there.
