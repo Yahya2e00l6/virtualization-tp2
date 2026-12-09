@@ -1,0 +1,89 @@
+classDiagram
+    direction LR
+
+    class Shape {
+        <<interface>>
+        +validate(provider) string
+        +parse(payload, provider) any
+    }
+
+    class ItunesShape {
+        +validate(provider) null
+        +parse(payload, provider) Row[]
+    }
+
+    class CustomShape {
+        +validate(provider) string
+        +parse(payload, provider) Row[]
+    }
+
+    class NoneShape {
+        +validate(provider) null
+        +parse(payload, provider) any
+    }
+
+    class Provider {
+        +string id
+        +string name
+        +string url
+        +string shape
+        +Map map
+        +string repo
+    }
+
+    class ProviderInput {
+        +unknown name
+        +unknown url
+        +unknown shape
+        +unknown map
+    }
+
+    class Repository {
+        +string id
+        +string name
+        +string url
+    }
+
+    class ShapeRegistry {
+        +Map shapes
+        +get(name) Shape
+        +shape(payload, provider) any
+    }
+
+    class ProviderStore {
+        +read() Provider[]
+        +add(provider) Provider
+        +remove(id) void
+    }
+
+    class RepositoryStore {
+        +read() Repository[]
+        +import(manifest) Repository
+        +refresh(id) Repository
+        +remove(id) void
+    }
+
+    class FeedClient {
+        +publicUrl(url) bool
+        +fetchJson(url) any
+        +load(provider) Row[]
+    }
+
+    class MusicApi {
+        +providers() Provider[]
+        +music() MusicResponse
+        +data(providerId) Row[]
+    }
+
+    Shape <|.. ItunesShape
+    Shape <|.. CustomShape
+    Shape <|.. NoneShape
+    ShapeRegistry o-- Shape
+    Provider --> Shape : shape name
+    ProviderInput ..> Provider : validated into
+    ProviderStore ..> Provider
+    RepositoryStore ..> Repository
+    RepositoryStore ..> Provider : imports
+    FeedClient ..> ShapeRegistry
+    MusicApi ..> ProviderStore
+    MusicApi ..> FeedClient

@@ -1,0 +1,84 @@
+@startuml
+title TP1 — class diagram
+
+skinparam classAttributeIconSize 0
+hide empty members
+
+interface Shape {
+  + validate(provider: ProviderInput): string | null
+  + parse(payload: unknown, provider: Provider): unknown
+}
+
+class ItunesShape implements Shape
+class CustomShape implements Shape
+class NoneShape implements Shape
+
+class Provider {
+  + id: string
+  + name: string
+  + url: string
+  + shape: string
+  + map?: Record<string, string>
+  + repo?: string
+}
+
+class ProviderInput {
+  + name?: unknown
+  + url?: unknown
+  + shape?: unknown
+  + map?: unknown
+}
+
+class Repository {
+  + id: string
+  + name: string
+  + url: string
+}
+
+class ShapeRegistry {
+  + shapes: Record<string, Shape>
+  + get(name: string): Shape
+  + shape(payload: unknown, provider: Partial<Provider>): unknown
+}
+
+class ProviderStore {
+  + read(): Provider[]
+  + add(provider: Provider): Provider
+  + remove(id: string): void
+}
+
+class RepositoryStore {
+  + read(): Repository[]
+  + import(manifest: unknown): Repository
+  + refresh(id: string): Repository
+  + remove(id: string): void
+}
+
+class FeedClient {
+  + publicUrl(url: string): boolean
+  + fetchJson(url: string): unknown
+  + load(provider: Provider): Row[]
+}
+
+class MusicApi {
+  + providers(): Provider[]
+  + music(): MusicResponse
+  + data(providerId: string): Row[]
+}
+
+ShapeRegistry o-- Shape
+Provider --> Shape : shape name
+ProviderInput ..> Provider : validated into
+ProviderStore ..> Provider
+RepositoryStore ..> Repository
+RepositoryStore ..> Provider : imports
+FeedClient ..> ShapeRegistry
+MusicApi ..> ProviderStore
+MusicApi ..> FeedClient
+
+note right of ShapeRegistry
+  SHAPES = { itunes, custom, none }
+  one interface, three implementations
+end note
+
+@enduml
