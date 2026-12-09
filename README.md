@@ -49,9 +49,14 @@ Open <http://localhost:8080/gallery.html>.
 
 | Method | Path | Response |
 |---|---|---|
+| GET | `/api/music` | `{ items, providers, errors }` — every provider merged, each item tagged with `provider`, `providerName`, `rank` |
 | GET | `/api/data` | JSON array of rows (flat objects) |
 | GET | `/api/data?provider=<id>` | rows from that provider |
 | GET | `/api/data` (error) | `{ "error": "..." }` with status 500 |
+
+The gallery calls `/api/music`: it opens on all providers, with filter chips for
+**All**, **Top 10** (rank 1..n interleaved across providers) and each provider.
+A provider that fails is skipped and reported in `errors`.
 
 ## Providers
 

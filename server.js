@@ -139,6 +139,39 @@ app.delete('/api/providers/:id', async (req, res) => {
   res.status(204).end();
 });
 
+app.get('/api/music', async (req, res) => {
+  const list = await readProviders();
+
+  const results = await Promise.allSettled(
+    list.map(async (provider) => {
+      const shaped = shape(await fetchJson(provider.url), provider.shape);
+      const rows = Array.isArray(shaped) ? shaped : (findArray(shaped) ?? []);
+      return rows.map((row, index) => ({
+        ...(row && typeof row === 'object' ? row : { value: row }),
+        provider: provider.id,
+        providerName: provider.name,
+        rank: index + 1,
+      }));
+    })
+  );
+
+  const items = [];
+  const errors = [];
+  results.forEach((result, index) => {
+    if (result.status === 'fulfilled') {
+      items.push(...result.value);
+    } else {
+      errors.push({ provider: list[index].name, error: result.reason.message });
+    }
+  });
+
+  res.json({
+    items,
+    providers: list.map((p) => ({ id: p.id, name: p.name, shape: p.shape })),
+    errors,
+  });
+});
+
 app.get('/api/data', async (req, res) => {
   try {
     res.json(await dataFor(req.query.provider));

@@ -1,12 +1,12 @@
 const grid = document.getElementById('grid');
 const status = document.getElementById('status');
 const reload = document.getElementById('reload');
-const providerName = document.getElementById('provider-name');
+const filters = document.getElementById('filters');
 
-/* Provider comes from ?provider=... or the last one chosen in this browser. */
-const params = new URLSearchParams(location.search);
-const providerId = params.get('provider') || localStorage.getItem('selectedProvider') || '';
-if (params.get('provider')) localStorage.setItem('selectedProvider', params.get('provider'));
+let items = [];
+let providers = [];
+let errors = [];
+let active = 'all';
 
 function setStatus(text, isError = false) {
   status.textContent = text;
@@ -23,11 +23,10 @@ function findArray(value, depth = 0) {
   return null;
 }
 
-function toRows(data) {
+function toItems(data) {
   if (Array.isArray(data)) return data;
-  const found = data && typeof data === 'object' ? findArray(data) : null;
-  if (found) return found;
-  throw new Error('expected an array of rows');
+  if (data && Array.isArray(data.items)) return data.items;
+  throw new Error('expected a list of items');
 }
 
 /* Works with shaped rows (shape=itunes) and raw iTunes entries alike. */
@@ -45,8 +44,7 @@ function pick(row) {
   };
 }
 
-/* Apple's feed only offers 55/60/170px covers; the 170px one is the largest. */
-function card(item, index) {
+function card(item, index, row) {
   const a = document.createElement('a');
   a.className = 'card';
   a.href = item.link || '#';
@@ -77,7 +75,7 @@ function card(item, index) {
 
   const rank = document.createElement('span');
   rank.className = 'rank';
-  rank.textContent = String(index + 1);
+  rank.textContent = String(row?.rank ?? index + 1);
   art.append(rank);
 
   const body = document.createElement('div');
@@ -92,66 +90,113 @@ function card(item, index) {
   artist.className = 'artist';
   artist.textContent = item.artist || '—';
 
-  body.append(track, artist);
+  const meta = document.createElement('p');
+  meta.className = 'meta';
 
-  if (item.price || item.genre) {
-    const meta = document.createElement('p');
-    meta.className = 'meta';
-    if (item.price) {
-      const price = document.createElement('span');
-      price.className = 'price';
-      price.textContent = item.price;
-      meta.append(price);
-    }
-    if (item.genre) {
-      const genre = document.createElement('span');
-      genre.className = 'genre';
-      genre.textContent = item.genre;
-      meta.append(genre);
-    }
-    body.append(meta);
+  if (item.price) {
+    const price = document.createElement('span');
+    price.className = 'price';
+    price.textContent = item.price;
+    meta.append(price);
+  }
+  if (item.genre) {
+    const genre = document.createElement('span');
+    genre.className = 'genre';
+    genre.textContent = item.genre;
+    meta.append(genre);
+  }
+  if (row?.providerName) {
+    const chip = document.createElement('span');
+    chip.className = 'provider-chip';
+    chip.textContent = row.providerName;
+    meta.append(chip);
   }
 
+  body.append(track, artist, meta);
   a.append(art, body);
   return a;
 }
 
-function render(rows) {
+function renderFilters() {
+  filters.replaceChildren();
+
+  const options = [
+    { id: 'all', label: `All (${items.length})` },
+    { id: 'top', label: 'Top 10' },
+    ...providers.map((provider) => ({ id: provider.id, label: provider.name })),
+  ];
+
+  for (const option of options) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = option.id === active ? 'chip active' : 'chip';
+    button.dataset.filter = option.id;
+    button.textContent = option.label;
+    filters.append(button);
+  }
+}
+
+function visibleItems() {
+  if (active === 'top') {
+    return [...items]
+      .sort((a, b) => (a.rank ?? 0) - (b.rank ?? 0) || String(a.providerName).localeCompare(String(b.providerName)))
+      .slice(0, 10);
+  }
+  if (active === 'all') return items;
+  return items.filter((item) => item.provider === active);
+}
+
+function apply() {
   grid.replaceChildren();
 
-  if (rows.length === 0) {
-    setStatus('The response contained an empty array.');
+  if (items.length === 0) {
+    setStatus('No music yet — add a provider first.');
     return;
   }
 
-  rows.forEach((row, index) => grid.append(card(pick(row), index)));
-  setStatus(`${rows.length} items`);
+  const list = visibleItems();
+  list.forEach((row, index) => grid.append(card(pick(row), index, row)));
+
+  const failed = errors.length ? ` · failed: ${errors.map((e) => e.provider).join(', ')}` : '';
+  setStatus(`${list.length} of ${items.length} items · ${providers.length} providers${failed}`);
 }
 
 async function load() {
-  const query = providerId ? `?provider=${encodeURIComponent(providerId)}` : '';
+  setStatus('Loading…');
   try {
-    const res = await fetch('/api/data' + query);
+    const res = await fetch('/api/music');
     if (!res.ok) throw new Error(`server answered ${res.status}`);
-    render(toRows(await res.json()));
+
+    const data = await res.json();
+    items = toItems(data);
+    providers = data.providers ?? [];
+    errors = data.errors ?? [];
+
+    if (active !== 'all' && active !== 'top' && !providers.some((p) => p.id === active)) {
+      active = 'all';
+    }
+
+    renderFilters();
+    apply();
   } catch (err) {
+    items = [];
+    providers = [];
+    errors = [];
+    filters.replaceChildren();
     grid.replaceChildren();
-    setStatus(`Could not load data: ${err.message}`, true);
+    setStatus(`Could not load music: ${err.message}`, true);
   }
 }
 
-async function showProviderName() {
-  try {
-    const res = await fetch('/api/providers');
-    if (!res.ok) return;
-    const providers = await res.json();
-    const current = providerId ? providers.find((p) => p.id === providerId) : null;
-    providerName.textContent = current ? `Source: ${current.name}` : 'Source: default feed';
-  } catch {
-    /* the label is cosmetic */
+filters.addEventListener('click', (event) => {
+  const button = event.target.closest('button[data-filter]');
+  if (!button) return;
+  active = button.dataset.filter;
+  for (const chip of filters.querySelectorAll('.chip')) {
+    chip.classList.toggle('active', chip === button);
   }
-}
+  apply();
+});
 
 reload.addEventListener('click', load);
-showProviderName();
 load();
