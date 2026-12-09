@@ -1,0 +1,31 @@
+@startuml
+title TP1 — simple class diagram
+
+skinparam classAttributeIconSize 0
+
+interface Shape {
+  + parse(payload: unknown): Row[]
+}
+
+class ItunesShape implements Shape
+class DeezerShape implements Shape
+
+class Provider {
+  + id: string
+  + name: string
+  + url: string
+  + shape: Shape
+}
+
+class MusicApi {
+  + getMusic(): MusicResponse
+}
+
+Provider --> Shape : calls parse()
+MusicApi --> Provider : loops over providers[]
+
+note right of Shape
+  one rule: raw JSON -> rows
+end note
+
+@enduml
