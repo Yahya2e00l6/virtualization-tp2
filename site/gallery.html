@@ -51,6 +51,12 @@
   }
   #status.bad { color: var(--danger); }
 
+  .provider-name {
+    margin: 0 0 .8rem;
+    font: .75rem ui-monospace, monospace;
+    color: var(--muted);
+  }
+
   #grid {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
@@ -127,9 +133,12 @@
   <header>
     <a href="index.html">&larr; Form</a>
     <a href="table.html">Table</a>
+    <a href="providers.html">Providers</a>
     <h1>Top songs</h1>
     <button id="reload" type="button">Reload</button>
   </header>
+
+  <p id="provider-name" class="provider-name"></p>
 
   <p id="status" role="status">Loading&hellip;</p>
 

@@ -1,5 +1,5 @@
 import express from 'express';
-import { readFile } from 'node:fs/promises';
+import { readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -8,8 +8,14 @@ const port = Number(process.env.PORT) || 3000;
 const dataUrl = process.env.DATA_URL || '';
 const dataShape = process.env.DATA_SHAPE || '';
 
+const providersFile = path.join(here, 'providers.json');
+const dataFile = path.join(here, 'site', 'data.json');
+
 const app = express();
+app.use(express.json());
 app.use(express.static(path.join(here, 'site')));
+
+/* ---------- shaping ---------- */
 
 /* Find the first array in a nested payload: { feed: { entry: [...] } }. */
 function findArray(value, depth = 0) {
@@ -36,32 +42,111 @@ function shapeItunes(entries) {
   }));
 }
 
-function shape(payload) {
-  if (!dataShape) return payload;
+function shape(payload, name = dataShape) {
+  if (!name) return payload;
   const rows = Array.isArray(payload) ? payload : (findArray(payload) ?? []);
-  return dataShape === 'itunes' ? shapeItunes(rows) : rows;
+  return name === 'itunes' ? shapeItunes(rows) : rows;
 }
 
-/* Local file by default; the internet if DATA_URL is set. */
-async function loadData() {
-  if (dataUrl) {
-    const res = await fetch(dataUrl, { signal: AbortSignal.timeout(10_000) });
-    if (!res.ok) throw new Error(`upstream answered ${res.status}`);
-    return res.json();
+/* ---------- providers storage ---------- */
+
+async function readProviders() {
+  try {
+    return JSON.parse(await readFile(providersFile, 'utf8'));
+  } catch {
+    return [];
   }
-  const raw = await readFile(path.join(here, 'site', 'data.json'), 'utf8');
-  return JSON.parse(raw);
 }
+
+function writeProviders(list) {
+  return writeFile(providersFile, JSON.stringify(list, null, 2) + '\n');
+}
+
+/* Keep the server from fetching its own machine or the local network. */
+function isAllowedUrl(value) {
+  try {
+    const url = new URL(value);
+    if (url.protocol !== 'http:' && url.protocol !== 'https:') return false;
+    if (/^(localhost|127\.|10\.|192\.168\.|169\.254\.|0\.0\.0\.0|\[::1\])/i.test(url.hostname)) return false;
+    if (/\.local$/i.test(url.hostname)) return false;
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/* ---------- data loading ---------- */
+
+async function fetchJson(url) {
+  if (!isAllowedUrl(url)) throw new Error('URL must be a public http(s) address');
+  const res = await fetch(url, { signal: AbortSignal.timeout(10_000) });
+  if (!res.ok) throw new Error(`upstream answered ${res.status}`);
+  return res.json();
+}
+
+async function dataFor(providerId) {
+  if (providerId) {
+    const provider = (await readProviders()).find((p) => p.id === providerId);
+    if (!provider) throw Object.assign(new Error('Provider not found'), { status: 404 });
+    return shape(await fetchJson(provider.url), provider.shape);
+  }
+  if (dataUrl) return shape(await fetchJson(dataUrl));
+  return shape(JSON.parse(await readFile(dataFile, 'utf8')));
+}
+
+/* ---------- routes ---------- */
+
+app.get('/api/providers', async (req, res) => {
+  res.json(await readProviders());
+});
+
+app.post('/api/providers', async (req, res) => {
+  const { name, url, shape: form } = req.body ?? {};
+  const providerName = typeof name === 'string' ? name.trim() : '';
+  const providerUrl = typeof url === 'string' ? url.trim() : '';
+
+  if (!providerName || providerName.length > 60) {
+    return res.status(400).json({ error: 'Name is required (max 60 characters).' });
+  }
+  if (!isAllowedUrl(providerUrl)) {
+    return res.status(400).json({ error: 'URL must be a public http(s) address.' });
+  }
+
+  const list = await readProviders();
+  if (list.some((p) => p.url === providerUrl)) {
+    return res.status(409).json({ error: 'That URL is already a provider.' });
+  }
+
+  const provider = {
+    id: crypto.randomUUID(),
+    name: providerName,
+    url: providerUrl,
+    shape: form === 'itunes' ? 'itunes' : 'none',
+  };
+
+  list.push(provider);
+  await writeProviders(list);
+  res.status(201).json(provider);
+});
+
+app.delete('/api/providers/:id', async (req, res) => {
+  const list = await readProviders();
+  const next = list.filter((p) => p.id !== req.params.id);
+  if (next.length === list.length) {
+    return res.status(404).json({ error: 'Provider not found.' });
+  }
+  await writeProviders(next);
+  res.status(204).end();
+});
 
 app.get('/api/data', async (req, res) => {
   try {
-    res.json(shape(await loadData()));
+    res.json(await dataFor(req.query.provider));
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    res.status(err.status || 500).json({ error: err.message });
   }
 });
 
 app.listen(port, () => {
-  console.log(`http://localhost:${port}  (table: /table.html, gallery: /gallery.html)`);
-  console.log(dataUrl ? `data source: ${dataUrl}` : 'data source: site/data.json');
+  console.log(`http://localhost:${port}  (table: /table.html, gallery: /gallery.html, providers: /providers.html)`);
 });

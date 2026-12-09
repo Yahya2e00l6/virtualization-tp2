@@ -9,10 +9,12 @@ User -> Browser: open /gallery.html
 Browser -> Browser: load()
 note right of Browser: setStatus("Loading...")
 
-Browser -> Express: GET /api/data
+Browser -> Express: GET /api/data?provider=id
 note right of Express: node server.js in container\nhost 8080 -> container 3000
 
-alt DATA_URL is set
+Express -> Express: find provider in providers.json
+
+alt provider URL is remote
     Express -> Upstream: GET feed (10s timeout)
     alt upstream returns 200 + JSON
         Upstream --> Express: JSON body

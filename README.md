@@ -50,4 +50,26 @@ Open <http://localhost:8080/gallery.html>.
 | Method | Path | Response |
 |---|---|---|
 | GET | `/api/data` | JSON array of rows (flat objects) |
+| GET | `/api/data?provider=<id>` | rows from that provider |
 | GET | `/api/data` (error) | `{ "error": "..." }` with status 500 |
+
+## Providers
+
+Providers are JSON sources stored server-side in `providers.json` (seeded with
+four Apple feeds). Use `/providers.html` to add, choose and remove them.
+
+| Method | Path | Body | Result |
+|---|---|---|---|
+| GET | `/api/providers` | – | list of providers |
+| POST | `/api/providers` | `{ "name", "url", "shape" }` | `201` created, `400` invalid, `409` duplicate |
+| DELETE | `/api/providers/:id` | – | `204` |
+
+`shape` is `itunes` for Apple RSS feeds (`im:*` fields) or `none` for plain JSON.
+Only public `http(s)` URLs are accepted; `localhost` and private ranges are rejected.
+
+In Docker, `providers.json` lives inside the image. To keep additions across restarts, mount it:
+
+```bash
+-v "$PWD/providers.json:/app/providers.json"
+```
+

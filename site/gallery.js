@@ -1,6 +1,12 @@
 const grid = document.getElementById('grid');
 const status = document.getElementById('status');
 const reload = document.getElementById('reload');
+const providerName = document.getElementById('provider-name');
+
+/* Provider comes from ?provider=... or the last one chosen in this browser. */
+const params = new URLSearchParams(location.search);
+const providerId = params.get('provider') || localStorage.getItem('selectedProvider') || '';
+if (params.get('provider')) localStorage.setItem('selectedProvider', params.get('provider'));
 
 function setStatus(text, isError = false) {
   status.textContent = text;
@@ -123,14 +129,29 @@ function render(rows) {
 }
 
 async function load() {
+  const query = providerId ? `?provider=${encodeURIComponent(providerId)}` : '';
   try {
-    const res = await fetch('/api/data');
+    const res = await fetch('/api/data' + query);
     if (!res.ok) throw new Error(`server answered ${res.status}`);
     render(toRows(await res.json()));
   } catch (err) {
+    grid.replaceChildren();
     setStatus(`Could not load data: ${err.message}`, true);
   }
 }
 
+async function showProviderName() {
+  try {
+    const res = await fetch('/api/providers');
+    if (!res.ok) return;
+    const providers = await res.json();
+    const current = providerId ? providers.find((p) => p.id === providerId) : null;
+    providerName.textContent = current ? `Source: ${current.name}` : 'Source: default feed';
+  } catch {
+    /* the label is cosmetic */
+  }
+}
+
 reload.addEventListener('click', load);
+showProviderName();
 load();
