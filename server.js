@@ -51,11 +51,17 @@ function readPath(value, fieldPath) {
   return fieldPath.split('.').reduce((acc, key) => (acc == null ? acc : acc[key]), value);
 }
 
-/* Declarative mapping from a repository: { track: "title", artist: "artist.name" } */
+/* Declarative mapping from a repository: { track: "title", artist: "artist.name" }
+   A value can be a template: "https://audius.co{permalink}". */
 function mapRow(row, map) {
   const out = {};
   for (const [field, fieldPath] of Object.entries(map)) {
-    let value = readPath(row, fieldPath);
+    let value;
+    if (fieldPath.includes('{')) {
+      value = fieldPath.replace(/\{([^}]+)\}/g, (_, key) => String(readPath(row, key.trim()) ?? ''));
+    } else {
+      value = readPath(row, fieldPath);
+    }
     if (value && typeof value === 'object') value = value.label ?? value.name ?? value.url ?? '';
     out[field] = value ?? '';
   }

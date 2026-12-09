@@ -78,6 +78,13 @@ four Apple feeds). Use `/providers.html` to add, choose and remove them.
   "map": { "track": "title", "artist": "artist.name", "artwork": "album.cover_big" } }
 ```
 
+Map values are dotted paths (`artist.name`, `artwork.480x480`) and may use a
+template when the source returns relative URLs:
+
+```json
+"link": "https://audius.co{permalink}"
+```
+
 Only public `http(s)` URLs are accepted; `localhost` and private ranges are rejected.
 
 ## Repositories
