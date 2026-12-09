@@ -7,7 +7,8 @@
     "test": "echo \"Error: no test specified\" && exit 1",
     "start": "node server.ts",
     "dev": "node --watch server.ts",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "simple": "node simple.ts"
   },
   "keywords": [],
   "type": "module",
