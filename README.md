@@ -63,7 +63,11 @@ four Apple feeds). Use `/providers.html` to add, choose and remove them.
 | DELETE | `/api/providers/:id` | – | `204` |
 
 `shape` is `itunes` for Apple RSS feeds (`im:*` fields), `none` for plain JSON, or
-`custom` with a `map` of dotted paths:
+`custom` with a `map` of dotted paths. Each shape is an implementation of the same
+interface — `validate(provider)` and `parse(payload, provider)` — registered in
+`SHAPES`; a provider only stores the shape name.
+
+Example:
 
 ```json
 { "name": "Deezer", "url": "https://api.deezer.com/chart/0/tracks",

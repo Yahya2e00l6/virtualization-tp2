@@ -75,14 +75,41 @@ function mapRow(row, map) {
   return out;
 }
 
-/* spec: "itunes" | "none" | provider ({ shape, map }) */
-function shape(payload, spec) {
-  const name = typeof spec === 'string' ? spec : spec?.shape;
-  const map = spec && typeof spec === 'object' ? spec.map : null;
-  const rows = Array.isArray(payload) ? payload : (findArray(payload) ?? []);
+/* Rows from an array, or from a nested payload. */
+function rowsOf(payload) {
+  return Array.isArray(payload) ? payload : (findArray(payload) ?? []);
+}
 
-  if (map) return rows.map((row) => mapRow(row, map));
-  return name === 'itunes' ? shapeItunes(rows) : payload;
+/* The shape interface: every implementation provides validate() and parse().
+   Implementations are chosen by name; providers only carry a string. */
+const SHAPES = {
+  itunes: {
+    validate: () => null,
+    parse: (payload) => shapeItunes(rowsOf(payload)),
+  },
+
+  custom: {
+    validate: (provider) => {
+      const entries = Object.entries(provider.map ?? {});
+      if (entries.length === 0) return 'Custom shape requires a map.';
+      for (const [field, dotted] of entries) {
+        if (typeof dotted !== 'string' || !dotted.trim()) return `Invalid map path for "${field}".`;
+      }
+      return null;
+    },
+    parse: (payload, provider) => rowsOf(payload).map((row) => mapRow(row, provider.map)),
+  },
+
+  none: {
+    validate: () => null,
+    parse: (payload) => payload,
+  },
+};
+
+function shape(payload, provider = {}) {
+  const name = typeof provider === 'string' ? provider : provider.shape;
+  const impl = SHAPES[name] ?? SHAPES.none;
+  return impl.parse(payload, typeof provider === 'string' ? {} : provider);
 }
 
 /* ---------- network ---------- */
@@ -121,8 +148,6 @@ async function loadProvider(provider) {
 
 /* ---------- validation ---------- */
 
-const SHAPES = ['itunes', 'none', 'custom'];
-
 function toProvider(input, repo) {
   const name = String(input?.name ?? '').trim();
   const url = String(input?.url ?? '').trim();
@@ -130,19 +155,16 @@ function toProvider(input, repo) {
   if (!name || name.length > 60) throw fail(400, 'Name is required (max 60 characters).');
   if (!publicUrl(url)) throw fail(400, 'URL must be a public http(s) address.');
 
-  const shapeName = SHAPES.includes(input?.shape) ? input.shape : 'none';
-  const map = shapeName === 'custom' ? input.map : undefined;
-
-  if (shapeName === 'custom' && (!map || Object.keys(map).length === 0)) {
-    throw fail(400, 'Custom shape requires a map.');
-  }
+  const shapeName = Object.hasOwn(SHAPES, input?.shape) ? input.shape : 'none';
+  const problem = SHAPES[shapeName].validate(input ?? {});
+  if (problem) throw fail(400, problem);
 
   return {
     id: crypto.randomUUID(),
     name,
     url,
     shape: shapeName,
-    ...(map ? { map } : {}),
+    ...(shapeName === 'custom' ? { map: input.map } : {}),
     ...(repo ? { repo } : {}),
   };
 }
