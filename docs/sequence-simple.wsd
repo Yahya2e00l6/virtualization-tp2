@@ -1,0 +1,33 @@
+title TP1 — GET /api/music (simple version)
+
+actor User
+participant Browser
+participant MusicApi
+participant Provider
+participant Upstream
+participant Shape
+
+User -> Browser: open /gallery.html
+Browser -> Browser: load()
+Browser -> MusicApi: GET /api/music
+note right of MusicApi: providers[] is defined in simple.ts
+
+loop for each provider
+    MusicApi -> Provider: read url + shape
+    MusicApi -> Upstream: GET provider.url (10s timeout)
+
+    alt upstream answers 200
+        Upstream --> MusicApi: JSON payload
+        MusicApi -> Shape: provider.shape.parse(payload)
+        note right of Shape: ItunesShape or DeezerShape\n(the interface decides how)
+        Shape --> MusicApi: Row[]
+        MusicApi -> MusicApi: tag provider, providerName, rank
+    else upstream fails
+        Upstream --> MusicApi: error
+        MusicApi -> MusicApi: push to errors[], skip provider
+    end
+end
+
+MusicApi --> Browser: 200 { items, providers, errors }
+Browser -> Browser: render cards
+Browser --> User: grid with covers
