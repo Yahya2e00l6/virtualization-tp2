@@ -1,8 +1,5 @@
 import express from 'express';
 
-/* TP2 — one interface, several providers.
-   /api/music asks every provider for its top music and merges the results. */
-
 type Row = Record<string, unknown>;
 
 /* ---------- 1. the interface ---------- */
@@ -14,14 +11,12 @@ interface MusicProvider {
   topMusic(): Promise<Row[]>;
 }
 
-/* Small helper used by every provider: download a URL, return parsed JSON. */
 async function getJson(url: string): Promise<any> {
   const res = await fetch(url, { signal: AbortSignal.timeout(10_000) });
   if (!res.ok) throw new Error(`upstream answered ${res.status}`);
   return res.json();
 }
 
-/* Apple RSS provider (reused for each country URL). */
 class ItunesProvider implements MusicProvider {
   id: string;
   name: string;
@@ -44,7 +39,6 @@ class ItunesProvider implements MusicProvider {
   }
 }
 
-/* Deezer provider. */
 class DeezerProvider implements MusicProvider {
   id: string;
   name: string;
@@ -93,7 +87,6 @@ const app = express();
 app.use(express.static('site'));
 
 app.get('/api/music', async (_req, res) => {
-  // 1. call every provider at the same time; one failure does not stop the others
   const results = await Promise.allSettled(
     providers.map(async (provider) => {
       const rows = await provider.topMusic();
@@ -109,13 +102,11 @@ app.get('/api/music', async (_req, res) => {
   const items: Row[] = [];
   const errors: Array<{ provider: string; error: string }> = [];
 
-  // 2. keep the rows of successful providers, record the failed ones
   results.forEach((result, index) => {
     if (result.status === 'fulfilled') items.push(...result.value);
     else errors.push({ provider: providers[index].name, error: result.reason.message });
   });
 
-  // 3. one JSON response for the page: rows + providers + errors
   res.json({
     items,
     providers: providers.map(({ id, name }) => ({ id, name })),
