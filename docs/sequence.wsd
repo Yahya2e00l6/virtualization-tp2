@@ -1,35 +1,31 @@
-title Top songs - data request sequence
+title TP2 — GET /api/music
 
 actor User
 participant Browser
-participant Express
+participant MusicApi
+participant "MusicProvider" as Provider
 participant Upstream
 
 User -> Browser: open /gallery.html
 Browser -> Browser: load()
-note right of Browser: setStatus("Loading...")
+Browser -> MusicApi: GET /api/music
+note right of MusicApi: providers[] = ItunesProvider, DeezerProvider
 
-Browser -> Express: GET /api/data?provider=id
-note right of Express: node server.ts in container\nhost 8080 -> container 3000
+loop for each provider
+    MusicApi -> Provider: topMusic()
+    Provider -> Upstream: GET url (10s timeout)
 
-Express -> Express: find provider in providers.json
-
-alt provider URL is remote
-    Express -> Upstream: GET feed (10s timeout)
-    alt upstream returns 200 + JSON
-        Upstream --> Express: JSON body
-        Express -> Express: shape() flattens 10 entries
-        Express --> Browser: 200 [ {track, artist, artwork, link}, ... ]
-    else upstream error or timeout
-        Upstream --> Express: error
-        Express --> Browser: 502 { error }
-        Browser -> Browser: clear grid, red status
-        Browser --> User: error message
+    alt upstream answers 200
+        Upstream --> Provider: JSON
+        Provider -> Provider: map JSON to rows
+        Provider --> MusicApi: Row[]
+    else upstream fails
+        Upstream --> Provider: error
+        Provider --> MusicApi: throws
+        MusicApi -> MusicApi: push to errors[], skip provider
     end
-else local file
-    Express -> Express: read site/data.json
-    Express --> Browser: 200 rows
 end
 
-Browser -> Browser: toRows() -> pick() -> card()
-Browser --> User: grid with 10 covers
+MusicApi --> Browser: 200 { items, providers, errors }
+Browser -> Browser: render cards
+Browser --> User: grid with covers
