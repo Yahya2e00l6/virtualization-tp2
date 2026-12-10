@@ -18,10 +18,16 @@ classDiagram
         +topMusic() Row[]
     }
 
+    class JsonClient {
+        +getJson(url) any
+    }
+
     class MusicApi {
         +getMusic() MusicResponse
     }
 
     MusicProvider <|.. ItunesProvider
     MusicProvider <|.. DeezerProvider
+    ItunesProvider ..> JsonClient : uses
+    DeezerProvider ..> JsonClient : uses
     MusicApi --> MusicProvider : loops over providers[]

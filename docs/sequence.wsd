@@ -4,23 +4,26 @@ actor User
 participant Browser
 participant MusicApi
 participant "MusicProvider" as Provider
+participant JsonClient
 participant Upstream
 
 User -> Browser: open /gallery.html
 Browser -> Browser: load()
 Browser -> MusicApi: GET /api/music
-note right of MusicApi: providers[] = ItunesProvider, DeezerProvider
+note right of MusicApi: providers[] = 2 × ItunesProvider + 1 × DeezerProvider
 
 loop for each provider
     MusicApi -> Provider: topMusic()
-    Provider -> Upstream: GET url (10s timeout)
+    Provider -> JsonClient: getJson(url)
+    JsonClient -> Upstream: GET url (10s timeout)
 
     alt upstream answers 200
-        Upstream --> Provider: JSON
+        Upstream --> JsonClient: JSON
+        JsonClient --> Provider: data
         Provider -> Provider: map JSON to rows
         Provider --> MusicApi: Row[]
     else upstream fails
-        Upstream --> Provider: error
+        JsonClient --> Provider: throws
         Provider --> MusicApi: throws
         MusicApi -> MusicApi: push to errors[], skip provider
     end

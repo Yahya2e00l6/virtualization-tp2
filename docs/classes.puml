@@ -19,10 +19,16 @@ class DeezerProvider implements MusicProvider {
   + topMusic(): Promise<Row[]>
 }
 
+class JsonClient {
+  + getJson(url: string): unknown
+}
+
 class MusicApi {
   + getMusic(): Promise<MusicResponse>
 }
 
+ItunesProvider ..> JsonClient : uses
+DeezerProvider ..> JsonClient : uses
 MusicApi --> MusicProvider : loops over providers[]
 
 @enduml

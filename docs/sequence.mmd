@@ -4,22 +4,25 @@ sequenceDiagram
     participant B as Browser
     participant A as MusicApi
     participant P as MusicProvider
+    participant J as JsonClient
     participant U as Upstream
 
     User->>B: open /gallery.html
     B->>B: load()
     B->>A: GET /api/music
-    Note right of A: providers[] = ItunesProvider, DeezerProvider
+    Note right of A: providers[] = 2 × ItunesProvider + 1 × DeezerProvider
 
     loop for each provider
         A->>P: topMusic()
-        P->>U: GET url (10s timeout)
+        P->>J: getJson(url)
+        J->>U: GET url (10s timeout)
         alt upstream answers 200
-            U-->>P: JSON
+            U-->>J: JSON
+            J-->>P: data
             P->>P: map JSON to rows
             P-->>A: Row[]
         else upstream fails
-            U-->>P: error
+            J-->>P: throws
             P-->>A: throws
             A->>A: push to errors[], skip provider
         end
