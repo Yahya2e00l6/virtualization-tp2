@@ -161,6 +161,7 @@ function apply() {
   setStatus(`${list.length} of ${items.length} items · ${providers.length} providers${failed}`);
 }
 
+/* Ask the server for all providers, then draw the cards. */
 async function load() {
   setStatus('Loading…');
   try {
