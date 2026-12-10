@@ -11,9 +11,9 @@ interface MusicProvider {
 }
 
 async function getJson(url: string): Promise<any> {
-  const res = await fetch(url, { signal: AbortSignal.timeout(10_000) }); // HTTP request
-  if (!res.ok) throw new Error(`upstream answered ${res.status}`);        // 4xx/5xx
-  return res.json();                                                       // parse the body
+  // const res = await fetch(url, { signal: AbortSignal.timeout(10_000) });
+  if (!res.ok) throw new Error(`upstream answered ${res.status}`);
+  return res.json();
 }
 
 class ItunesProvider implements MusicProvider {
@@ -28,7 +28,7 @@ class ItunesProvider implements MusicProvider {
   }
 
   async topMusic(): Promise<Row[]> {
-    const data = await getJson(this.url);   // download the provider's feed
+    // const data = await getJson(this.url);
     return data.feed.entry.map((e: any) => ({
       track: e['im:name'].label,
       artist: e['im:artist'].label,
@@ -50,7 +50,7 @@ class DeezerProvider implements MusicProvider {
   }
 
   async topMusic(): Promise<Row[]> {
-    const data = await getJson(this.url);   // download the provider's feed
+    // const data = await getJson(this.url);
     return data.data.map((t: any) => ({
       track: t.title,
       artist: t.artist.name,
@@ -86,27 +86,27 @@ const app = express();
 app.use(express.static('site'));
 
 app.get('/api/music', async (_req, res) => {
-  const results = await Promise.allSettled(      // run all providers in parallel
-    providers.map(async (provider) => {
-      const rows = await provider.topMusic();    // call the provider's method
-      return rows.map((row, index) => ({
-        ...row,
-        provider: provider.id,
-        providerName: provider.name,
-        rank: index + 1,
-      }));
-    })
-  );
+  // const results = await Promise.allSettled(
+  //   providers.map(async (provider) => {
+  //     const rows = await provider.topMusic();
+  //     return rows.map((row, index) => ({
+  //       ...row,
+  //       provider: provider.id,
+  //       providerName: provider.name,
+  //       rank: index + 1,
+  //     }));
+  //   })
+  // );
 
   const items: Row[] = [];
   const errors: Array<{ provider: string; error: string }> = [];
 
   results.forEach((result, index) => {
-    if (result.status === 'fulfilled') items.push(...result.value);  // success: add the rows
-    else errors.push({ provider: providers[index].name, error: result.reason.message }); // failure: record it
+    if (result.status === 'fulfilled') items.push(...result.value);
+    else errors.push({ provider: providers[index].name, error: result.reason.message });
   });
 
-  res.json({                                     // send the merged result
+  res.json({
     items,
     providers: providers.map(({ id, name }) => ({ id, name })),
     errors,
