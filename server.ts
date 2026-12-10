@@ -4,17 +4,16 @@ type Row = Record<string, unknown>;
 
 /* ---------- 1. the interface ---------- */
 
-/* Every music provider can return its top music. That's the whole contract. */
 interface MusicProvider {
   id: string;
   name: string;
-  topMusic(): Promise<Row[]>;
+  topMusic(): Promise<Row[]>;   // returns the provider's top tracks
 }
 
 async function getJson(url: string): Promise<any> {
-  const res = await fetch(url, { signal: AbortSignal.timeout(10_000) });
-  if (!res.ok) throw new Error(`upstream answered ${res.status}`);
-  return res.json();
+  const res = await fetch(url, { signal: AbortSignal.timeout(10_000) }); // HTTP request
+  if (!res.ok) throw new Error(`upstream answered ${res.status}`);        // 4xx/5xx
+  return res.json();                                                       // parse the body
 }
 
 class ItunesProvider implements MusicProvider {
@@ -29,7 +28,7 @@ class ItunesProvider implements MusicProvider {
   }
 
   async topMusic(): Promise<Row[]> {
-    const data = await getJson(this.url);
+    const data = await getJson(this.url);   // download the provider's feed
     return data.feed.entry.map((e: any) => ({
       track: e['im:name'].label,
       artist: e['im:artist'].label,
@@ -51,7 +50,7 @@ class DeezerProvider implements MusicProvider {
   }
 
   async topMusic(): Promise<Row[]> {
-    const data = await getJson(this.url);
+    const data = await getJson(this.url);   // download the provider's feed
     return data.data.map((t: any) => ({
       track: t.title,
       artist: t.artist.name,
@@ -87,9 +86,9 @@ const app = express();
 app.use(express.static('site'));
 
 app.get('/api/music', async (_req, res) => {
-  const results = await Promise.allSettled(
+  const results = await Promise.allSettled(      // run all providers in parallel
     providers.map(async (provider) => {
-      const rows = await provider.topMusic();
+      const rows = await provider.topMusic();    // call the provider's method
       return rows.map((row, index) => ({
         ...row,
         provider: provider.id,
@@ -103,11 +102,11 @@ app.get('/api/music', async (_req, res) => {
   const errors: Array<{ provider: string; error: string }> = [];
 
   results.forEach((result, index) => {
-    if (result.status === 'fulfilled') items.push(...result.value);
-    else errors.push({ provider: providers[index].name, error: result.reason.message });
+    if (result.status === 'fulfilled') items.push(...result.value);  // success: add the rows
+    else errors.push({ provider: providers[index].name, error: result.reason.message }); // failure: record it
   });
 
-  res.json({
+  res.json({                                     // send the merged result
     items,
     providers: providers.map(({ id, name }) => ({ id, name })),
     errors,

@@ -164,10 +164,9 @@ function apply() {
 async function load() {
   setStatus('Loading…');
   try {
-    const res = await fetch('/api/music');
-    if (!res.ok) throw new Error(`server answered ${res.status}`);
-
-    const data = await res.json();
+    const res = await fetch('/api/music');                         // ask the server
+    if (!res.ok) throw new Error(`server answered ${res.status}`); // check the status
+    const data = await res.json();                                 // parse the body
     items = toItems(data);
     providers = data.providers ?? [];
     errors = data.errors ?? [];
