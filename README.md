@@ -54,7 +54,12 @@ The gallery filters them by **All / Top 10 / provider**.
 
 ## Files
 
-- `server.ts` — `MusicProvider` interface, implementations, `/api/music`
+- `server.ts` — composition root, provider wiring, Express app
+- `src/music/music.controller.ts` — `MusicController` (`/api/music` routes)
+- `src/music/music.service.ts` — `MusicService` (aggregates providers)
+- `src/music/music.types.ts` — `MusicProvider` interface and response types
+- `src/music/providers/*` — `ItunesProvider`, `DeezerProvider`, HTTP helper
 - `site/gallery.html`, `site/gallery.js` — grid and filters
-- `docs/classes.*` — class diagram (Mermaid, PlantUML, SVG)
-- `docs/sequence.*` — sequence diagram (WSD, Mermaid, SVG)
+- `docs/classes.svg` — class diagram
+- `docs/sequence.svg` — sequence diagram
+- `docs/components.svg` — component diagram

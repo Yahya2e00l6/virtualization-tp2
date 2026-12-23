@@ -1,67 +1,11 @@
 import express from 'express';
+import { MusicController } from './src/music/music.controller.ts';
+import { MusicService } from './src/music/music.service.ts';
+import type { MusicProvider } from './src/music/music.types.ts';
+import { DeezerProvider } from './src/music/providers/deezer.provider.ts';
+import { ItunesProvider } from './src/music/providers/itunes.provider.ts';
 
-type Row = Record<string, unknown>;
-
-/* ---------- 1. the interface ---------- */
-
-interface MusicProvider {
-  id: string;
-  name: string;
-  topMusic(): Promise<Row[]>;   // returns the provider's top tracks
-}
-
-async function getJson(url: string): Promise<any> {
-  // const res = await fetch(url, { signal: AbortSignal.timeout(10_000) });
-  if (!res.ok) throw new Error(`upstream answered ${res.status}`);
-  return res.json();
-}
-
-class ItunesProvider implements MusicProvider {
-  id: string;
-  name: string;
-  private url: string;
-
-  constructor(id: string, name: string, url: string) {
-    this.id = id;
-    this.name = name;
-    this.url = url;
-  }
-
-  async topMusic(): Promise<Row[]> {
-    // const data = await getJson(this.url);
-    return data.feed.entry.map((e: any) => ({
-      track: e['im:name'].label,
-      artist: e['im:artist'].label,
-      artwork: e['im:image'].at(-1).label,
-      link: e.link[0].attributes.href,
-    }));
-  }
-}
-
-class DeezerProvider implements MusicProvider {
-  id: string;
-  name: string;
-  private url: string;
-
-  constructor(id: string, name: string, url: string) {
-    this.id = id;
-    this.name = name;
-    this.url = url;
-  }
-
-  async topMusic(): Promise<Row[]> {
-    // const data = await getJson(this.url);
-    return data.data.map((t: any) => ({
-      track: t.title,
-      artist: t.artist.name,
-      artwork: t.album.cover_big,
-      link: t.link,
-    }));
-  }
-}
-
-/* ---------- 3. the providers we use ---------- */
-
+// Register active music sources implementing MusicProvider
 const providers: MusicProvider[] = [
   new ItunesProvider(
     'itunes-us',
@@ -80,37 +24,16 @@ const providers: MusicProvider[] = [
   ),
 ];
 
-/* ---------- 4. the server: loop, call topMusic() ---------- */
+// Inject the providers array into MusicService so it stays decoupled from concrete APIs
+const musicService = new MusicService(providers);
+// Inject MusicService into MusicController so the controller only handles HTTP
+const musicController = new MusicController(musicService);
 
+// Serve static gallery files, mount /api/music, and start the HTTP server on port 3000
 const app = express();
+// Serve gallery.html and gallery.js from the site/ folder
 app.use(express.static('site'));
-
-app.get('/api/music', async (_req, res) => {
-  // const results = await Promise.allSettled(
-  //   providers.map(async (provider) => {
-  //     const rows = await provider.topMusic();
-  //     return rows.map((row, index) => ({
-  //       ...row,
-  //       provider: provider.id,
-  //       providerName: provider.name,
-  //       rank: index + 1,
-  //     }));
-  //   })
-  // );
-
-  const items: Row[] = [];
-  const errors: Array<{ provider: string; error: string }> = [];
-
-  results.forEach((result, index) => {
-    if (result.status === 'fulfilled') items.push(...result.value);
-    else errors.push({ provider: providers[index].name, error: result.reason.message });
-  });
-
-  res.json({
-    items,
-    providers: providers.map(({ id, name }) => ({ id, name })),
-    errors,
-  });
-});
+// Mount the controller's router at /api/music so GET / becomes GET /api/music
+app.use('/api/music', musicController.router);
 
 app.listen(3000, () => console.log('http://localhost:3000/gallery.html'));
