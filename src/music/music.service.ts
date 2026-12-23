@@ -5,6 +5,7 @@ import type {
   MusicResponse,
   Row,
 } from './music.types.ts';
+import { readCache, writeCache } from './music.cache.ts';
 
 // Aggregates track lists and errors across all injected MusicProvider instances
 export class MusicService {
@@ -20,6 +21,9 @@ export class MusicService {
   }
 
   async getTopMusic(): Promise<MusicResponse> {
+    const cached = await readCache();
+    if (cached) return cached;
+
     // Query all providers in parallel and tag each row with its source and rank
     const results = await Promise.allSettled(
       this.providers.map(async (provider) => {
@@ -49,10 +53,14 @@ export class MusicService {
       }
     });
 
-    return {
+    const response: MusicResponse = {
       items,
       providers: this.getProviders(),
       errors,
     };
+
+    if (errors.length === 0) await writeCache(response);
+
+    return response;
   }
 }
